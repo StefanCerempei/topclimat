@@ -1,0 +1,27 @@
+{
+  "name": "topclimat",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Top Climat MD — vânzare aer condiționat, programare lucrări și CRM (API Express + frontend React)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "npm --prefix frontend-client install --include=dev && npm --prefix frontend-client run build",
+    "start": "node backend-api/index.cjs",
+    "dev:api": "node --watch --env-file=backend-api/.env backend-api/server.js",
+    "dev:web": "npm --prefix frontend-client run dev"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.12.0",
+    "nodemailer": "^7.0.0",
+    "zod": "^4.1.0"
+  }
+}
