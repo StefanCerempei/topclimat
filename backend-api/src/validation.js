@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { normalizeMdPhone } from './text.js';
-import { SERVICE_CODES } from './services.js';
 import { isValidDate } from './time.js';
 
 const name = z.string().trim().min(2).max(120);
@@ -47,7 +46,7 @@ export const orderSchema = z.object({
 export const bookingSchema = z.object({
     customer: z.object({ fullName: name, phone, email }),
     address,
-    service: z.enum(SERVICE_CODES),
+    service: z.string().trim().min(2).max(30),
     units: z.number().int().min(1).max(10).default(1),
     day,
     slot,

@@ -4,6 +4,7 @@
 import { pool } from './db.js';
 import { config } from './config.js';
 import { escapeHtml as e } from './text.js';
+import { getSetting, phoneLabel } from './settings.js';
 
 const SITE = 'Top Climat MD';
 
@@ -34,20 +35,20 @@ const PAGES = {
     }
 };
 
-const ORG_JSONLD = (base) => ({
+const ORG_JSONLD = (base, c) => ({
     '@context': 'https://schema.org',
     '@type': 'HVACBusiness',
-    name: SITE,
+    name: c.name,
     url: base,
-    telephone: '+37361141157',
-    email: 'contact@topclimat.md',
-    address: { '@type': 'PostalAddress', addressLocality: 'Chișinău', addressCountry: 'MD' },
+    telephone: c.phone,
+    email: c.email,
+    address: { '@type': 'PostalAddress', streetAddress: c.addressRo, addressLocality: 'Chișinău', addressCountry: 'MD' },
     areaServed: 'Chișinău',
     openingHoursSpecification: [
         { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], opens: '08:00', closes: '19:00' },
         { '@type': 'OpeningHoursSpecification', dayOfWeek: 'Saturday', opens: '09:00', closes: '15:00' }
     ],
-    sameAs: ['https://www.facebook.com/topclimat.md', 'https://www.instagram.com/topclimat.md']
+    sameAs: [c.facebook, c.instagram].filter(Boolean)
 });
 
 export function baseUrl(req) {
@@ -73,13 +74,20 @@ export function classifyPath(pathname) {
 
 export async function renderHtml(template, { base, pathname, kind }) {
     const { lang, path } = splitLang(pathname);
+    const company = await getSetting('company');
     let title = `${SITE}`;
     let description = PAGES['/'][lang][1];
-    let jsonld = [ORG_JSONLD(base)];
+    let jsonld = [ORG_JSONLD(base, company)];
     let image = null;
     let status = kind === 'missing' ? 404 : 200;
 
     if (PAGES[path]) [title, description] = PAGES[path][lang];
+    if (path === '/contact') {
+        description =
+            lang === 'ru'
+                ? `Звоните ${phoneLabel(company.phone)} или напишите нам. ${company.hoursRu}.`
+                : `Sună-ne la ${phoneLabel(company.phone)} sau scrie-ne. ${company.hoursRo}.`;
+    }
 
     const productMatch = /^\/catalog\/([a-z0-9-]+)$/.exec(path);
     if (productMatch) {

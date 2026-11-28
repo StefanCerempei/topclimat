@@ -1,5 +1,5 @@
 // Panoul de administrare / CRM (doar în română). Se încarcă separat de site.
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import Logo from '../components/Logo';
@@ -10,10 +10,28 @@ import BookingsPage from './BookingsPage';
 import CustomersPage, { CustomerDetailPage } from './CustomersPage';
 import ProductsPage from './ProductsPage';
 import TeamPage from './TeamPage';
+import SettingsPage from './SettingsPage';
 import './Admin.css';
 
 const AuthCtx = createContext(null);
 export const useAdminUser = () => useContext(AuthCtx);
+
+// Serviciile (din Setări), pentru numele afișate în calendar, clienți, comenzi
+const ServicesCtx = createContext({ list: [], name: (c) => c, reload: () => {} });
+export const useAdminServices = () => useContext(ServicesCtx);
+
+function ServicesProvider({ children }) {
+    const [list, setList] = useState([]);
+    const reload = useCallback(() => {
+        api.admin
+            .services()
+            .then((d) => setList(d.services))
+            .catch(() => {});
+    }, []);
+    useEffect(reload, [reload]);
+    const name = (code) => list.find((s) => s.code === code)?.nameRo || code;
+    return <ServicesCtx.Provider value={{ list, name, reload }}>{children}</ServicesCtx.Provider>;
+}
 
 export default function AdminApp() {
     const [user, setUser] = useState(undefined); // undefined = verificăm sesiunea
@@ -30,6 +48,7 @@ export default function AdminApp() {
 
     return (
         <AuthCtx.Provider value={{ user, setUser }}>
+            <ServicesProvider>
             <Shell>
                 <Routes>
                     <Route index element={<DashboardPage />} />
@@ -40,9 +59,11 @@ export default function AdminApp() {
                     <Route path="clienti/:id" element={<CustomerDetailPage />} />
                     <Route path="produse" element={<ProductsPage />} />
                     <Route path="echipa" element={<TeamPage />} />
+                    <Route path="setari" element={<SettingsPage />} />
                     <Route path="*" element={<Navigate to="/admin" replace />} />
                 </Routes>
             </Shell>
+            </ServicesProvider>
         </AuthCtx.Provider>
     );
 }
@@ -58,7 +79,8 @@ function Shell({ children }) {
         ['/admin/comenzi', 'Comenzi'],
         ['/admin/clienti', 'Clienți'],
         ['/admin/produse', 'Produse'],
-        ['/admin/echipa', 'Echipă']
+        ['/admin/echipa', 'Echipă'],
+        ['/admin/setari', 'Setări site']
     ];
 
     async function logout() {

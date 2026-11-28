@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import { useLoad, Loading, lei, dateTimeLabel, dayLabel, ORDER_STATUS, BOOKING_STATUS, SERVICE_NAMES, Status, PhoneLink } from './shared';
+import { useAdminServices, useAdminUser } from './AdminApp';
+import { useLoad, Loading, lei, dateTimeLabel, dayLabel, ORDER_STATUS, BOOKING_STATUS, Status, PhoneLink } from './shared';
 
 export default function OrdersPage() {
     const [params, setParams] = useSearchParams();
@@ -84,6 +85,9 @@ export default function OrdersPage() {
 export function OrderDetailPage() {
     const { code } = useParams();
     const state = useLoad(() => api.admin.order(code), [code]);
+    const { name: svcName } = useAdminServices();
+    const { user } = useAdminUser();
+    const navigate = useNavigate();
     const [notes, setNotes] = useState('');
     const [msg, setMsg] = useState(null);
 
@@ -148,7 +152,7 @@ export function OrderDetailPage() {
                             <ul className="a-plain">
                                 {bookings.map((b) => (
                                     <li key={b.code}>
-                                        <Link to={`/admin/programari?cod=${b.code}`}>{b.code}</Link> · {SERVICE_NAMES[b.service]} · {dayLabel(b.day)} {b.slot} ·{' '}
+                                        <Link to={`/admin/programari?cod=${b.code}`}>{b.code}</Link> · {svcName(b.service)} · {dayLabel(b.day)} {b.slot} ·{' '}
                                         <Status value={b.status} map={BOOKING_STATUS} />
                                     </li>
                                 ))}
@@ -196,6 +200,20 @@ export function OrderDetailPage() {
                         Salvează notele
                     </button>
                     {msg && <p className="a-msg">{msg}</p>}
+                    {user.role === 'admin' && (
+                        <div className="a-danger-zone">
+                            <button
+                                className="a-btn a-btn-danger"
+                                onClick={async () => {
+                                    if (!window.confirm(`Ștergi definitiv comanda ${o.code}? De obicei e suficient statusul „Anulată”.`)) return;
+                                    await api.admin.deleteOrder(o.code);
+                                    navigate('/admin/comenzi');
+                                }}
+                            >
+                                Șterge comanda
+                            </button>
+                        </div>
+                    )}
                 </section>
             </div>
         </div>

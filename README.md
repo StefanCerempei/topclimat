@@ -27,6 +27,9 @@ Aceeași arhitectură ca **RELOQ**: un singur server Node.js pe Hostinger serve�
 - Clienți: fișa clientului cu istoric (apeluri, note, comenzi, lucrări), etape (potențial / client / VIP / pierdut), programare manuală
 - Produse: adăugare / editare, preț vechi, stoc, poză (link), descrieri RO/RU
 - Echipă: tehnicieni, conturi de manager, schimbarea parolei
+- **Setări site**: datele firmei (telefon, email, adresă, program, rețele, emailul pentru alerte), toate textele principale ale site-ului în RO/RU, serviciile cu prețuri (adaugi / ascunzi / ștergi), orele de programare pe fiecare zi, numărul de echipe, prețul montajului la comandă
+- Poze la produse încărcate direct din panou (salvate în baza de date, nu se pierd la redeploy)
+- Ștergere pentru produse, tehnicieni; administratorul poate șterge și comenzi, lucrări, clienți
 
 ## Rulare locală
 
@@ -51,9 +54,13 @@ La prima pornire se creează tabelele, contul de administrator și cele 9 produs
 4. Deschide `https://<domeniu>/api/health`: trebuie să arate `"ok": true`. Dacă lipsește ceva, afișează doar numele variabilelor lipsă.
 5. Intră în `/admin` cu `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 
-## De ajustat înainte de lansare
+## De ajustat înainte de lansare (totul din `/admin` → Setări site)
 
-- **Prețurile serviciilor** din `backend-api/src/services.js` (montaj 1 800 / 2 500 lei, mentenanță 500 lei etc.) sunt valori de pornire.
-- **Programul și orele** pentru lucrări: `backend-api/src/slots.js` (L–V 8–18, S 9–15; ferestre de 2 ore).
-- Texte de garanție din pagina principală (`frontend-client/src/i18n.jsx` → `home.trust`).
-- Pozele produselor: link în panou → Produse → Editează.
+- Prețurile serviciilor și ale montajului (valorile inițiale sunt orientative).
+- Programul pentru lucrări și numărul de echipe.
+- Textele de garanție și restul textelor de pe prima pagină.
+- Pozele produselor: Produse → Editează → Încarcă poză.
+
+## Publicare prin upload (fără GitHub)
+
+Încarcă zip-ul proiectului în hPanel. La `npm install`, scriptul `scripts/ensure-frontend.cjs` compilează singur site-ul React dacă lipsește `frontend-client/dist`.

@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import { useLang, fmtLei, COMPANY } from '../i18n';
+import { useLang, fmtLei, useCompany, serviceName } from '../i18n';
 import SizeFinder from '../components/SizeFinder';
 import ProductCard from '../components/ProductCard';
 import { useServices } from './ServicesPage';
 
 export default function HomePage() {
-    const { t, p } = useLang();
+    const { t, p, lang } = useLang();
+    const COMPANY = useCompany();
     const [featured, setFeatured] = useState(null);
     const services = useServices();
 
@@ -78,7 +79,7 @@ export default function HomePage() {
                         {services.map((s) => (
                             <li key={s.code}>
                                 <Link to={p(`/programare?serviciu=${s.code}`)}>
-                                    <span className="price-list-name">{t.services.names[s.code]}</span>
+                                    <span className="price-list-name">{serviceName(s, lang)}</span>
                                     <span className="price-list-dots" aria-hidden="true" />
                                     <span className="price-list-price">
                                         {s.fromMdl ? `${t.common.from} ${fmtLei(s.fromMdl)} ${t.common.lei}` : t.common.free}

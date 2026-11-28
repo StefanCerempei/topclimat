@@ -1,15 +1,6 @@
 // Ajutoare comune pentru panoul de administrare.
 import { useCallback, useEffect, useState } from 'react';
 
-export const SERVICE_NAMES = {
-    installation: 'Montaj',
-    maintenance: 'Mentenanță',
-    repair: 'Reparație',
-    refill: 'Încărcare freon',
-    dismantling: 'Demontare',
-    survey: 'Evaluare'
-};
-
 export const ORDER_STATUS = {
     new: 'Nouă',
     confirmed: 'Confirmată',

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { useLang, fmtDay } from '../i18n';
+import { useSite } from '../context/SiteContext';
 
 const addDays = (day, n) => {
     const d = new Date(`${day}T12:00:00Z`);
@@ -13,6 +14,7 @@ const SPAN = 14; // câte zile arătăm odată
 
 export default function SlotPicker({ value, onChange }) {
     const { t, lang } = useLang();
+    const { slotHours } = useSite();
     const [window_, setWindow] = useState(null);
     const [start, setStart] = useState(null);
     const [days, setDays] = useState(null);
@@ -87,7 +89,9 @@ export default function SlotPicker({ value, onChange }) {
                     {selectedDay.slots.some((s) => s.free > 0) ? (
                         <div className="time-grid" role="radiogroup" aria-label={t.booking.pickTime}>
                             {selectedDay.slots.map((s) => {
-                                const [h] = s.time.split(':').map(Number);
+                                const [h, m] = s.time.split(':').map(Number);
+                                const endMin = h * 60 + m + Math.round(slotHours * 60);
+                                const end = `${String(Math.floor(endMin / 60) % 24).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`;
                                 return (
                                     <button
                                         key={s.time}
@@ -98,7 +102,7 @@ export default function SlotPicker({ value, onChange }) {
                                         disabled={s.free === 0}
                                         onClick={() => onChange({ day: selectedDay.day, slot: s.time })}
                                     >
-                                        {s.time}–{String(h + 2).padStart(2, '0')}:00
+                                        {s.time}–{end}
                                     </button>
                                 );
                             })}

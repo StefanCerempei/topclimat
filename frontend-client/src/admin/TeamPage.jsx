@@ -55,6 +55,16 @@ function Technicians() {
                             <button className="a-link-btn" onClick={() => toggle(t)}>
                                 {t.active ? 'dezactivează' : 'activează'}
                             </button>
+                            <button
+                                className="a-link-btn"
+                                onClick={async () => {
+                                    if (!window.confirm(`Ștergi tehnicianul ${t.full_name}? Lucrările lui rămân, fără tehnician.`)) return;
+                                    await api.admin.deleteTechnician(t.id);
+                                    state.reload();
+                                }}
+                            >
+                                șterge
+                            </button>
                         </li>
                     ))}
                     {state.data.technicians.length === 0 && <li className="a-muted">Niciun tehnician încă.</li>}

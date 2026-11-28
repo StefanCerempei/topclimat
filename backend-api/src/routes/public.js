@@ -4,13 +4,13 @@ import rateLimit from 'express-rate-limit';
 import { pool } from '../db.js';
 import { listProducts, getProductBySlug, relatedProducts } from '../products.js';
 import { availability, bookingWindow, slotProblem } from '../slots.js';
-import { SERVICES, SERVICE_NAMES_RO, estimateFor, installationPrice } from '../services.js';
+import { listServices, serviceByCode, estimateFor, installationPrice } from '../services.js';
+import { getSettings, phoneLabel } from '../settings.js';
 import { orderSchema, bookingSchema, contactSchema, parseBody } from '../validation.js';
 import { upsertCustomer, addActivity, withTransaction } from '../customers.js';
 import { newCode } from '../text.js';
 import { isValidDate } from '../time.js';
 import { notifyNewOrder, notifyNewBooking, notifyContactMessage } from '../emails.js';
-import { config } from '../config.js';
 
 const router = Router();
 
@@ -30,8 +30,31 @@ const SLOT_ERRORS = {
     taken: 'Ora aleasă tocmai a fost ocupată. Alege altă oră.'
 };
 
-router.get('/services', (_req, res) => {
-    res.json({ services: SERVICES, window: bookingWindow(), teams: config.bookingTeams });
+// Tot ce are nevoie site-ul la pornire: datele firmei, textele editate, serviciile, prețul montajului
+router.get('/site', async (_req, res) => {
+    const s = await getSettings();
+    res.set('Cache-Control', 'no-cache');
+    res.json({
+        company: { ...s.company, notifyEmail: undefined, phoneLabel: phoneLabel(s.company.phone) },
+        content: s.content,
+        pricing: s.pricing,
+        slotHours: s.schedule.slotHours,
+        services: await listServices()
+    });
+});
+
+router.get('/services', async (_req, res) => {
+    res.json({ services: await listServices(), window: await bookingWindow() });
+});
+
+// Pozele încărcate din panou (stau în baza de date)
+router.get('/images/:id', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(404).end();
+    const [rows] = await pool.query('SELECT mime, bytes FROM images WHERE id = ?', [id]);
+    if (!rows[0]) return res.status(404).end();
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.type(rows[0].mime).send(rows[0].bytes);
 });
 
 router.get('/products', async (req, res) => {
@@ -42,14 +65,14 @@ router.get('/products', async (req, res) => {
 router.get('/products/:slug', async (req, res) => {
     const product = await getProductBySlug(req.params.slug);
     if (!product) return res.status(404).json({ error: 'Produsul nu există.' });
-    res.json({ product, related: await relatedProducts(product), installationMdl: installationPrice(product.btu) });
+    res.json({ product, related: await relatedProducts(product), installationMdl: await installationPrice(product.btu) });
 });
 
 router.get('/availability', async (req, res) => {
     const { from, to } = req.query;
     if (!isValidDate(from) || !isValidDate(to) || from > to) return res.status(400).json({ error: 'Interval invalid.' });
     res.set('Cache-Control', 'no-store');
-    res.json({ days: await availability(from, to), window: bookingWindow() });
+    res.json({ days: await availability(from, to), window: await bookingWindow() });
 });
 
 router.post('/orders', formLimiter, async (req, res) => {
@@ -76,7 +99,8 @@ router.post('/orders', formLimiter, async (req, res) => {
         };
     });
     const productsMdl = items.reduce((s, i) => s + i.unitPriceMdl * i.qty, 0);
-    const installationMdl = data.withInstallation ? items.reduce((s, i) => s + installationPrice(i.btu) * i.qty, 0) : 0;
+    let installationMdl = 0;
+    if (data.withInstallation) for (const i of items) installationMdl += (await installationPrice(i.btu)) * i.qty;
     const totalMdl = productsMdl + installationMdl;
     const units = items.reduce((s, i) => s + i.qty, 0);
 
@@ -133,7 +157,9 @@ router.post('/orders', formLimiter, async (req, res) => {
 router.post('/bookings', formLimiter, async (req, res) => {
     const data = parseBody(bookingSchema, req, res);
     if (!data) return;
-    const estimateMdl = estimateFor(data.service, data.units);
+    const service = await serviceByCode(data.service);
+    if (!service || !service.active) return res.status(400).json({ error: 'Serviciul ales nu mai este disponibil.' });
+    const estimateMdl = estimateFor(service, data.units);
     try {
         const code = await withTransaction(async (conn) => {
             const problem = await slotProblem(conn, data.day, data.slot);
@@ -150,10 +176,10 @@ router.post('/bookings', formLimiter, async (req, res) => {
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [code, customerId, data.service, data.units, data.day, data.slot, data.address, estimateMdl, data.notes, data.lang]
             );
-            await addActivity(conn, customerId, 'booking', `Programare de pe site: ${SERVICE_NAMES_RO[data.service]}${data.units > 1 ? ` × ${data.units}` : ''}, ${data.day} ora ${data.slot}`, { refCode: code });
+            await addActivity(conn, customerId, 'booking', `Programare de pe site: ${service.nameRo}${data.units > 1 ? ` × ${data.units}` : ''}, ${data.day} ora ${data.slot}`, { refCode: code });
             return code;
         });
-        notifyNewBooking({ code, ...data, estimateMdl });
+        notifyNewBooking({ code, ...data, estimateMdl, serviceRo: service.nameRo, serviceRu: service.nameRu });
         res.status(201).json({ code, day: data.day, slot: data.slot, estimateMdl });
     } catch (err) {
         if (err.status) return res.status(err.status).json({ error: err.message, code: err.code });

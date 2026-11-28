@@ -18,10 +18,11 @@ import {
 import { toProductDto } from '../products.js';
 import { addActivity, promoteToClient, withTransaction, upsertCustomer } from '../customers.js';
 import { slugify, newCode } from '../text.js';
-import { availability, blockedSlots, slotProblem, slotsForDay } from '../slots.js';
+import { availability, blockedSlots, slotProblem, slotsForDay, scheduleSettings } from '../slots.js';
 import { businessToday, addDays, isValidDate, daysBetween } from '../time.js';
+import { serviceNames, listServices } from '../services.js';
+import { getSettings, saveSetting, DEFAULTS } from '../settings.js';
 import { config } from '../config.js';
-import { SERVICE_NAMES_RO } from '../services.js';
 
 const router = Router();
 router.use(requireStaff);
@@ -148,13 +149,14 @@ router.get('/schedule', async (req, res) => {
     const to = isValidDate(req.query.to) && req.query.to >= from ? req.query.to : addDays(from, 6);
     const [rows] = await pool.query(`${BOOKING_SQL} WHERE b.day BETWEEN ? AND ? AND b.status <> 'cancelled' ORDER BY b.day, b.slot`, [from, to]);
     const blocked = await blockedSlots(from, to);
+    const sched = await scheduleSettings();
     const days = daysBetween(from, to).map((day) => ({
         day,
-        slots: slotsForDay(day),
+        slots: slotsForDay(day, sched),
         blocked: blocked[day] || {},
         bookings: rows.filter((r) => r.day === day)
     }));
-    res.json({ days, teams: config.bookingTeams });
+    res.json({ days, teams: sched.teams });
 });
 
 router.get('/bookings/:code', async (req, res) => {
@@ -231,13 +233,14 @@ router.post('/bookings', async (req, res) => {
     const result = await withTransaction(async (conn) => {
         const problem = await slotProblem(conn, data.day, data.slot, { staff: true });
         if (problem) return { error: 'Ora aleasă e ocupată sau blocată.' };
+        const names = await serviceNames();
         const code = newCode('LU');
         await conn.query(
             `INSERT INTO bookings (code, customer_id, service, units, day, slot, address, status, estimate_mdl, internal_notes)
              VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?)`,
             [code, data.customerId, data.service, data.units, data.day, data.slot, data.address, data.estimateMdl ?? null, data.internalNotes || null]
         );
-        await addActivity(conn, data.customerId, 'booking', `Lucrare adăugată: ${SERVICE_NAMES_RO[data.service] || data.service}, ${data.day} ora ${data.slot}`, { refCode: code, by: by(req) });
+        await addActivity(conn, data.customerId, 'booking', `Lucrare adăugată: ${names.ro[data.service] || data.service}, ${data.day} ora ${data.slot}`, { refCode: code, by: by(req) });
         return { code };
     });
     if (result.error) return res.status(409).json({ error: result.error });
@@ -433,6 +436,140 @@ router.delete('/users/:id', requireAdmin, async (req, res) => {
     if (Number(req.params.id) === req.user.id) return res.status(400).json({ error: 'Nu îți poți șterge propriul cont.' });
     await pool.query('DELETE FROM users WHERE id = ?', [Number(req.params.id)]);
     res.json({ ok: true });
+});
+
+// ---------- Ștergeri ----------
+// Comenzile și lucrările le șterge doar administratorul; anularea (status) rămâne varianta obișnuită.
+
+router.delete('/orders/:code', requireAdmin, async (req, res) => {
+    const ok = await withTransaction(async (conn) => {
+        const [rows] = await conn.query('SELECT id, customer_id FROM orders WHERE code = ? FOR UPDATE', [req.params.code]);
+        if (!rows[0]) return false;
+        await conn.query('UPDATE bookings SET order_id = NULL WHERE order_id = ?', [rows[0].id]);
+        await conn.query('DELETE FROM orders WHERE id = ?', [rows[0].id]);
+        await addActivity(conn, rows[0].customer_id, 'status', `Comanda ${req.params.code} a fost ștearsă`, { by: by(req) });
+        return true;
+    });
+    if (!ok) return res.status(404).json({ error: 'Comanda nu există.' });
+    res.json({ ok: true });
+});
+
+router.delete('/bookings/:code', requireAdmin, async (req, res) => {
+    const ok = await withTransaction(async (conn) => {
+        const [rows] = await conn.query('SELECT id, customer_id FROM bookings WHERE code = ? FOR UPDATE', [req.params.code]);
+        if (!rows[0]) return false;
+        await conn.query('DELETE FROM bookings WHERE id = ?', [rows[0].id]);
+        await addActivity(conn, rows[0].customer_id, 'status', `Lucrarea ${req.params.code} a fost ștearsă`, { by: by(req) });
+        return true;
+    });
+    if (!ok) return res.status(404).json({ error: 'Lucrarea nu există.' });
+    res.json({ ok: true });
+});
+
+/** Clientul se șterge cu tot cu comenzile, lucrările și istoricul lui (ex. la cererea lui). */
+router.delete('/customers/:id', requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    const ok = await withTransaction(async (conn) => {
+        const [rows] = await conn.query('SELECT id FROM customers WHERE id = ? FOR UPDATE', [id]);
+        if (!rows[0]) return false;
+        await conn.query('DELETE FROM bookings WHERE customer_id = ?', [id]);
+        await conn.query('DELETE FROM orders WHERE customer_id = ?', [id]);
+        await conn.query('DELETE FROM customers WHERE id = ?', [id]);
+        return true;
+    });
+    if (!ok) return res.status(404).json({ error: 'Clientul nu există.' });
+    res.json({ ok: true });
+});
+
+router.delete('/products/:id', async (req, res) => {
+    const id = Number(req.params.id);
+    // Comenzile vechi păstrează numele și prețul produsului (sunt copiate în order_items)
+    await pool.query('UPDATE order_items SET product_id = NULL WHERE product_id = ?', [id]);
+    const [r] = await pool.query('DELETE FROM products WHERE id = ?', [id]);
+    if (!r.affectedRows) return res.status(404).json({ error: 'Produsul nu există.' });
+    res.json({ ok: true });
+});
+
+router.delete('/technicians/:id', async (req, res) => {
+    const id = Number(req.params.id);
+    await pool.query('UPDATE bookings SET technician_id = NULL WHERE technician_id = ?', [id]);
+    await pool.query('DELETE FROM technicians WHERE id = ?', [id]);
+    res.json({ ok: true });
+});
+
+// ---------- Setări: firmă, program, prețuri, texte ----------
+
+router.get('/settings', async (_req, res) => {
+    res.json({ settings: await getSettings(), defaults: DEFAULTS, envTeams: config.bookingTeams });
+});
+
+router.put('/settings/:name', async (req, res) => {
+    const result = await saveSetting(req.params.name, req.body ?? {});
+    if (!result.ok) return res.status(400).json({ error: 'Verifică datele introduse.', code: 'VALIDATION', fields: result.fields });
+    res.json({ ok: true, value: result.value });
+});
+
+// ---------- Servicii ----------
+
+const serviceSchema = z.object({
+    nameRo: z.string().trim().min(2).max(120),
+    nameRu: z.string().trim().min(2).max(120),
+    descRo: z.string().trim().max(2000).default(''),
+    descRu: z.string().trim().max(2000).default(''),
+    fromMdl: z.number().int().min(0).max(1_000_000),
+    perUnit: z.boolean(),
+    active: z.boolean(),
+    sort: z.number().int().min(-1000).max(10000).default(0)
+});
+
+router.get('/services', async (_req, res) => {
+    res.json({ services: await listServices({ all: true }) });
+});
+
+router.post('/services', async (req, res) => {
+    const d = parseBody(serviceSchema, req, res);
+    if (!d) return;
+    let code = slugify(d.nameRo).slice(0, 24) || 'serviciu';
+    const [dupe] = await pool.query('SELECT id FROM services WHERE code = ?', [code]);
+    if (dupe.length) code = `${code.slice(0, 20)}-${Date.now().toString(36).slice(-3)}`;
+    const [r] = await pool.query(
+        'INSERT INTO services (code, name_ro, name_ru, desc_ro, desc_ru, from_mdl, per_unit, active, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [code, d.nameRo, d.nameRu, d.descRo, d.descRu, d.fromMdl, d.perUnit ? 1 : 0, d.active ? 1 : 0, d.sort]
+    );
+    res.status(201).json({ id: r.insertId, code });
+});
+
+router.patch('/services/:id', async (req, res) => {
+    const d = parseBody(serviceSchema, req, res);
+    if (!d) return;
+    const [r] = await pool.query(
+        'UPDATE services SET name_ro = ?, name_ru = ?, desc_ro = ?, desc_ru = ?, from_mdl = ?, per_unit = ?, active = ?, sort = ? WHERE id = ?',
+        [d.nameRo, d.nameRu, d.descRo, d.descRu, d.fromMdl, d.perUnit ? 1 : 0, d.active ? 1 : 0, d.sort, Number(req.params.id)]
+    );
+    if (!r.affectedRows) return res.status(404).json({ error: 'Serviciul nu există.' });
+    res.json({ ok: true });
+});
+
+router.delete('/services/:id', async (req, res) => {
+    const [rows] = await pool.query('SELECT code FROM services WHERE id = ?', [Number(req.params.id)]);
+    if (!rows[0]) return res.status(404).json({ error: 'Serviciul nu există.' });
+    if (rows[0].code === 'installation') return res.status(409).json({ error: 'Montajul e folosit de comenzile cu montaj. Îl poți ascunde, dar nu șterge.' });
+    const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM bookings WHERE service = ?', [rows[0].code]);
+    if (n > 0) return res.status(409).json({ error: `Serviciul are ${n} lucrări în istoric. Ascunde-l în loc să-l ștergi.` });
+    await pool.query('DELETE FROM services WHERE id = ?', [Number(req.params.id)]);
+    res.json({ ok: true });
+});
+
+// ---------- Poze (încărcate din panou, păstrate în baza de date) ----------
+
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+router.post('/images', async (req, res) => {
+    const type = String(req.headers['content-type'] || '').split(';')[0].trim();
+    if (!IMAGE_TYPES.has(type)) return res.status(415).json({ error: 'Doar poze JPG, PNG sau WebP.' });
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: 'Poza lipsește.' });
+    const [r] = await pool.query('INSERT INTO images (mime, bytes, size) VALUES (?, ?, ?)', [type, req.body, req.body.length]);
+    res.status(201).json({ id: r.insertId, url: `/api/images/${r.insertId}` });
 });
 
 export default router;

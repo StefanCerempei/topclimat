@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { api } from '../api/client';
-import { useLang, isMdPhone, COMPANY } from '../i18n';
+import { useLang, isMdPhone, useCompany } from '../i18n';
 
 export default function ContactPage() {
     const { t, lang } = useLang();
+    const COMPANY = useCompany();
     const [form, setForm] = useState({ fullName: '', phone: '', message: '', website: '' });
     const [errors, setErrors] = useState({});
     const [state, setState] = useState('idle'); // idle | sending | sent | error

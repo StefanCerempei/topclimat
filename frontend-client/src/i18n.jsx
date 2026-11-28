@@ -1,6 +1,8 @@
 // Traducerile site-ului public (RO / RU) și ajutoarele pentru linkuri.
 // Româna e la rădăcină (/catalog), rusa sub /ru (/ru/catalog) — bine pentru Google.
+import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useSite } from './context/SiteContext';
 
 const ro = {
     nav: { catalog: 'Catalog', services: 'Servicii', booking: 'Programare', contact: 'Contact', cart: 'Coș' },
@@ -360,13 +362,37 @@ const ru = {
 
 export const DICTS = { ro, ru };
 
-export const COMPANY = {
-    phone: '+37361141157',
-    phoneLabel: '+373 61 141 157',
-    email: 'contact@topclimat.md',
-    facebook: 'https://www.facebook.com/topclimat.md',
-    instagram: 'https://www.instagram.com/topclimat.md'
-};
+/** Datele firmei din Setări (telefon, email, rețele). */
+export function useCompany() {
+    return useSite().company;
+}
+
+/** Copie adâncă a dicționarului (obiecte și liste); funcțiile, ca t.catalog.count, rămân aceleași. */
+function deepCopy(v) {
+    if (Array.isArray(v)) return v.map(deepCopy);
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deepCopy(x)]));
+    return v;
+}
+
+/** Aplică textele editate din panou ('home.trust.0.1' → t.home.trust[0][1]) peste cele implicite. */
+function applyOverrides(base, overrides) {
+    const keys = Object.keys(overrides || {});
+    if (!keys.length) return base;
+    const copy = deepCopy(base);
+    for (const key of keys) {
+        const parts = key.split('.');
+        let node = copy;
+        for (const part of parts.slice(0, -1)) node = node && typeof node === 'object' ? node[part] : undefined;
+        const last = parts[parts.length - 1];
+        // Doar texte existente: o cheie greșită sau veche nu strică site-ul
+        if (node && typeof node === 'object' && typeof node[last] === 'string') node[last] = overrides[key];
+    }
+    return copy;
+}
+
+/** Numele / descrierea unui serviciu în limba curentă. */
+export const serviceName = (s, lang) => (lang === 'ru' ? s.nameRu : s.nameRo);
+export const serviceDesc = (s, lang) => (lang === 'ru' ? s.descRu : s.descRo);
 
 export function langFromPath(pathname) {
     return pathname === '/ru' || pathname.startsWith('/ru/') ? 'ru' : 'ro';
@@ -376,10 +402,20 @@ export function langFromPath(pathname) {
 export function useLang() {
     const { pathname, search } = useLocation();
     const lang = langFromPath(pathname);
+    const site = useSite();
+    const t = useMemo(() => {
+        const dict = applyOverrides(DICTS[lang], site.content?.[lang]);
+        const c = site.company;
+        return {
+            ...dict,
+            hours: lang === 'ru' ? c.hoursRu : c.hoursRo,
+            contact: { ...dict.contact, city: lang === 'ru' ? c.addressRu : c.addressRo }
+        };
+    }, [lang, site]);
     const p = (path) => (lang === 'ru' ? (path === '/' ? '/ru' : `/ru${path}`) : path);
     const bare = lang === 'ru' ? pathname.slice(3) || '/' : pathname;
     const other = (lang === 'ru' ? bare : bare === '/' ? '/ru' : `/ru${bare}`) + search;
-    return { lang, t: DICTS[lang], p, other };
+    return { lang, t, p, other };
 }
 
 export function useGo() {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../api/client';
+import { api, uploadImage } from '../api/client';
 import { useLoad, Loading, lei } from './shared';
 
 const EMPTY = {
@@ -8,6 +8,64 @@ const EMPTY = {
 };
 
 const STOCK = { in_stock: 'În stoc', on_order: 'La comandă', out: 'Epuizat' };
+
+/** Micșorează poza în browser (max. 1400 px, JPEG), ca să încapă ușor în baza de date. */
+async function shrinkImage(file) {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; // PNG-urile transparente primesc fundal alb
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+}
+
+function ImageField({ value, onChange }) {
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState(null);
+
+    async function pick(e) {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        setErr(null);
+        setBusy(true);
+        try {
+            const blob = await shrinkImage(file);
+            const { url } = await uploadImage(blob);
+            onChange(url);
+        } catch (e2) {
+            setErr(e2.message || 'Poza nu a putut fi încărcată.');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <div className="a-image-field a-span-all">
+            <div className="a-image-preview">{value ? <img src={value} alt="" /> : <span className="a-muted a-small">Fără poză (se afișează desenul)</span>}</div>
+            <div className="a-image-actions">
+                <label className="a-btn">
+                    {busy ? 'Se încarcă…' : value ? 'Schimbă poza' : 'Încarcă poză'}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pick} disabled={busy} hidden />
+                </label>
+                {value && (
+                    <button type="button" className="a-btn a-btn-danger" onClick={() => onChange('')}>
+                        Scoate poza
+                    </button>
+                )}
+                <label className="a-field">
+                    <span>sau link către poză</span>
+                    <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="https://…" />
+                </label>
+                {err && <p className="a-error">{err}</p>}
+            </div>
+        </div>
+    );
+}
 
 export default function ProductsPage() {
     const state = useLoad(() => api.admin.products(), []);
@@ -50,7 +108,8 @@ export default function ProductsPage() {
                         <tbody>
                             {state.data.products.map((p) => (
                                 <tr key={p.id} className={p.active ? '' : 'is-muted'}>
-                                    <td>
+                                    <td className="a-prod-cell">
+                                        {p.imageUrl ? <img className="a-thumb" src={p.imageUrl} alt="" /> : <span className="a-thumb a-thumb-empty" />}
                                         <b>{p.brand}</b> {p.series} <span className="a-muted">{p.model}</span>
                                         {p.featured && <span className="a-pill">recomandat</span>}
                                     </td>
@@ -181,10 +240,7 @@ function ProductForm({ product, onClose, onSaved }) {
                 <span>Preț vechi (opțional)</span>
                 <input type="number" min="0" value={f.oldPriceMdl} onChange={set('oldPriceMdl')} />
             </label>
-            <label className="a-field a-span-2">
-                <span>Link poză (https://… sau /uploads/…)</span>
-                <input value={f.imageUrl} onChange={set('imageUrl')} />
-            </label>
+            <ImageField value={f.imageUrl} onChange={(url) => setF({ ...f, imageUrl: url })} />
             <div className="a-checks a-span-all">
                 <label>
                     <input type="checkbox" checked={f.inverter} onChange={set('inverter')} /> Inverter
@@ -213,6 +269,19 @@ function ProductForm({ product, onClose, onSaved }) {
                 <button type="button" className="a-btn" onClick={onClose}>
                     Renunță
                 </button>
+                {product && (
+                    <button
+                        type="button"
+                        className="a-btn a-btn-danger"
+                        onClick={async () => {
+                            if (!window.confirm(`Ștergi definitiv „${product.title}”? Comenzile vechi îl păstrează în istoric. Dacă vrei doar să nu apară pe site, debifează „Vizibil pe site”.`)) return;
+                            await api.admin.deleteProduct(product.id);
+                            onSaved();
+                        }}
+                    >
+                        Șterge produsul
+                    </button>
+                )}
             </div>
         </form>
     );

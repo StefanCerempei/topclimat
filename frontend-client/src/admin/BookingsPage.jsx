@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import { useLoad, Loading, lei, dayLabel, todayStr, addDays, SERVICE_NAMES, BOOKING_STATUS, Status, PhoneLink } from './shared';
+import { useAdminServices, useAdminUser } from './AdminApp';
+import { useLoad, Loading, lei, dayLabel, todayStr, addDays, BOOKING_STATUS, Status, PhoneLink } from './shared';
 
 const mondayOf = (day) => {
     const d = new Date(`${day}T12:00:00Z`);
@@ -66,6 +67,7 @@ export default function BookingsPage() {
 }
 
 function DayColumn({ d, teams, selected, onSelect, onChange }) {
+    const { name: svcName } = useAdminServices();
     const isToday = d.day === todayStr();
     const allBlocked = '*' in d.blocked;
 
@@ -106,7 +108,7 @@ function DayColumn({ d, teams, selected, onSelect, onChange }) {
                         </div>
                         {items.map((b) => (
                             <button key={b.code} className={`a-job status-${b.status} ${selected === b.code ? 'is-selected' : ''}`} onClick={() => onSelect(b.code)}>
-                                <b>{SERVICE_NAMES[b.service] || b.service}</b>
+                                <b>{svcName(b.service)}</b>
                                 {b.units > 1 ? ` ×${b.units}` : ''}
                                 <span>{b.full_name}</span>
                                 <span className="a-small">{b.technician || '— tehnician'}</span>
@@ -121,7 +123,7 @@ function DayColumn({ d, teams, selected, onSelect, onChange }) {
                 .map((b) => (
                     <button key={b.code} className={`a-job status-${b.status}`} onClick={() => onSelect(b.code)}>
                         <b>
-                            {b.slot} {SERVICE_NAMES[b.service]}
+                            {b.slot} {svcName(b.service)}
                         </b>
                         <span>{b.full_name}</span>
                     </button>
@@ -132,6 +134,8 @@ function DayColumn({ d, teams, selected, onSelect, onChange }) {
 
 function BookingPanel({ code, technicians, onClose, onSaved }) {
     const state = useLoad(() => api.admin.booking(code), [code]);
+    const { name: svcName } = useAdminServices();
+    const { user } = useAdminUser();
     const [form, setForm] = useState(null);
     const [msg, setMsg] = useState(null);
 
@@ -163,7 +167,7 @@ function BookingPanel({ code, technicians, onClose, onSaved }) {
             <div className="a-panel-head">
                 <div>
                     <span className="a-code">{b.code}</span>
-                    <h2>{SERVICE_NAMES[b.service] || b.service}{b.units > 1 ? ` × ${b.units}` : ''}</h2>
+                    <h2>{svcName(b.service)}{b.units > 1 ? ` × ${b.units}` : ''}</h2>
                 </div>
                 <button className="a-close" onClick={onClose} aria-label="Închide">
                     ×
@@ -260,6 +264,21 @@ function BookingPanel({ code, technicians, onClose, onSaved }) {
                 Salvează modificările
             </button>
             {msg && <p className="a-msg">{msg}</p>}
+            {user.role === 'admin' && (
+                <div className="a-danger-zone">
+                    <button
+                        className="a-btn a-btn-danger a-btn-small"
+                        onClick={async () => {
+                            if (!window.confirm(`Ștergi definitiv lucrarea ${b.code}? De obicei e suficient „Anulează”.`)) return;
+                            await api.admin.deleteBooking(b.code);
+                            onSaved();
+                            onClose();
+                        }}
+                    >
+                        Șterge lucrarea
+                    </button>
+                </div>
+            )}
         </aside>
     );
 }

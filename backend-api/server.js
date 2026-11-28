@@ -11,6 +11,7 @@ import cookieParser from 'cookie-parser';
 import { config, configOk, configProblems } from './src/config.js';
 import { pool, migrate } from './src/db.js';
 import { seedProducts } from './src/seed.js';
+import { seedServices } from './src/services.js';
 import { loadUser } from './src/auth.js';
 import { mailEnabled, verifyMailer } from './src/mailer.js';
 import authRoutes from './src/routes/auth.js';
@@ -57,6 +58,10 @@ if (config.corsOrigin) {
     });
 }
 
+// Pozele încărcate din panou vin ca octeți (nu JSON); le micșorăm în browser înainte de trimitere
+app.use('/api/admin/images', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '3mb' }));
+// Textele site-ului pot fi mai lungi decât restul cererilor
+app.use('/api/admin/settings', express.json({ limit: '300kb' }));
 app.use(express.json({ limit: '50kb' }));
 app.use(cookieParser());
 app.use('/api', loadUser);
@@ -127,6 +132,7 @@ if (fs.existsSync(distDir)) {
 app.use((err, _req, res, _next) => {
     console.error('[topclimat] Eroare:', err);
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON invalid.' });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Fișierul e prea mare (maxim 3 MB).' });
     res.status(500).json({ error: 'A apărut o eroare la noi. Încearcă din nou.' });
 });
 
@@ -136,6 +142,7 @@ if (!configOk) {
     try {
         await migrate();
         await seedProducts();
+        await seedServices();
         console.log('[topclimat] Baza de date este pregătită.');
     } catch (err) {
         console.error('[topclimat] Nu mă pot conecta la baza de date. Verifică DB_HOST / DB_USER / DB_PASSWORD / DB_NAME.');

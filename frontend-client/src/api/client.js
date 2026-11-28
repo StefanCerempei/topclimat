@@ -39,6 +39,7 @@ const qs = (o) => {
 };
 
 export const api = {
+    site: () => request('/site'),
     services: () => request('/services'),
     products: (params, signal) => request(`/products${qs(params)}`, { signal }),
     product: (slug) => request(`/products/${encodeURIComponent(slug)}`),
@@ -75,8 +76,37 @@ export const api = {
         technicians: () => request('/admin/technicians'),
         createTechnician: (body) => request('/admin/technicians', { method: 'POST', body }),
         updateTechnician: (id, body) => request(`/admin/technicians/${id}`, { method: 'PATCH', body }),
+        deleteOrder: (code) => request(`/admin/orders/${encodeURIComponent(code)}`, { method: 'DELETE' }),
+        deleteBooking: (code) => request(`/admin/bookings/${encodeURIComponent(code)}`, { method: 'DELETE' }),
+        deleteCustomer: (id) => request(`/admin/customers/${id}`, { method: 'DELETE' }),
+        deleteProduct: (id) => request(`/admin/products/${id}`, { method: 'DELETE' }),
+        deleteTechnician: (id) => request(`/admin/technicians/${id}`, { method: 'DELETE' }),
+        settings: () => request('/admin/settings'),
+        saveSetting: (name, value) => request(`/admin/settings/${name}`, { method: 'PUT', body: value }),
+        services: () => request('/admin/services'),
+        createService: (body) => request('/admin/services', { method: 'POST', body }),
+        updateService: (id, body) => request(`/admin/services/${id}`, { method: 'PATCH', body }),
+        deleteService: (id) => request(`/admin/services/${id}`, { method: 'DELETE' }),
         users: () => request('/admin/users'),
         createUser: (body) => request('/admin/users', { method: 'POST', body }),
         deleteUser: (id) => request(`/admin/users/${id}`, { method: 'DELETE' })
     }
 };
+
+/** Încarcă o poză (octeții imaginii, nu JSON). Întoarce { id, url }. */
+export async function uploadImage(blob) {
+    let res;
+    try {
+        res = await fetch(`${API_BASE}/api/admin/images`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': blob.type || 'image/jpeg' },
+            body: blob
+        });
+    } catch {
+        throw new ApiError('Nu pot contacta serverul. Verifică conexiunea.', 0);
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(data.error || `Încărcarea a eșuat (${res.status})`, res.status, data);
+    return data;
+}

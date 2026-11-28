@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
+import { useAdminServices, useAdminUser } from './AdminApp';
 import {
     useLoad, Loading, lei, dayLabel, dateTimeLabel, todayStr, addDays,
-    STAGES, ACTIVITY_KIND, ORDER_STATUS, BOOKING_STATUS, SERVICE_NAMES, Status, PhoneLink
+    STAGES, ACTIVITY_KIND, ORDER_STATUS, BOOKING_STATUS, Status, PhoneLink
 } from './shared';
 
 export default function CustomersPage() {
@@ -143,6 +144,9 @@ function NewCustomer({ onDone }) {
 export function CustomerDetailPage() {
     const { id } = useParams();
     const state = useLoad(() => api.admin.customer(id), [id]);
+    const { name: svcName } = useAdminServices();
+    const { user } = useAdminUser();
+    const navigate = useNavigate();
     const [edit, setEdit] = useState(null);
     const [note, setNote] = useState({ kind: 'call', body: '' });
     const [msg, setMsg] = useState(null);
@@ -240,7 +244,7 @@ export function CustomerDetailPage() {
                             <ul className="a-plain">
                                 {bookings.map((b) => (
                                     <li key={b.id}>
-                                        <Link to={`/admin/programari?cod=${b.code}`}>{b.code}</Link> · {SERVICE_NAMES[b.service] || b.service} · {dayLabel(b.day)} {b.slot} ·{' '}
+                                        <Link to={`/admin/programari?cod=${b.code}`}>{b.code}</Link> · {svcName(b.service)} · {dayLabel(b.day)} {b.slot} ·{' '}
                                         <Status value={b.status} map={BOOKING_STATUS} />
                                         {b.final_mdl ? ` · ${lei(b.final_mdl)}` : ''}
                                     </li>
@@ -297,6 +301,20 @@ export function CustomerDetailPage() {
                         Salvează
                     </button>
                     {msg && <p className="a-msg">{msg}</p>}
+                    {user.role === 'admin' && (
+                        <div className="a-danger-zone">
+                            <button
+                                className="a-btn a-btn-danger a-btn-small"
+                                onClick={async () => {
+                                    if (!window.confirm(`Ștergi definitiv clientul ${c.full_name}, cu toate comenzile, lucrările și istoricul lui?`)) return;
+                                    await api.admin.deleteCustomer(c.id);
+                                    navigate('/admin/clienti');
+                                }}
+                            >
+                                Șterge clientul și datele lui
+                            </button>
+                        </div>
+                    )}
                 </section>
             </div>
         </div>
@@ -304,6 +322,7 @@ export function CustomerDetailPage() {
 }
 
 function NewJob({ customer, onDone }) {
+    const { list: services } = useAdminServices();
     const [f, setF] = useState({ service: 'maintenance', units: 1, day: addDays(todayStr(), 1), slot: '10:00', address: customer.address || '', estimateMdl: '' });
     const [err, setErr] = useState(null);
     const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -332,9 +351,10 @@ function NewJob({ customer, onDone }) {
             <label className="a-field">
                 <span>Serviciu</span>
                 <select value={f.service} onChange={set('service')}>
-                    {Object.entries(SERVICE_NAMES).map(([k, v]) => (
-                        <option key={k} value={k}>
-                            {v}
+                    {services.map((s) => (
+                        <option key={s.code} value={s.code}>
+                            {s.nameRo}
+                            {s.active ? '' : ' (ascuns)'}
                         </option>
                     ))}
                 </select>

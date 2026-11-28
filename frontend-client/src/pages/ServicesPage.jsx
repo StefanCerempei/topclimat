@@ -1,27 +1,14 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/client';
-import { useLang, fmtLei } from '../i18n';
+import { useLang, fmtLei, serviceName, serviceDesc } from '../i18n';
+import { useSite } from '../context/SiteContext';
 
-let cache = null;
-
-/** Lista serviciilor cu prețuri, de la server (o singură cerere pe sesiune). */
+/** Serviciile active, din Setări (editabile în panou). */
 export function useServices() {
-    const [services, setServices] = useState(cache || []);
-    useEffect(() => {
-        if (cache) return;
-        api.services()
-            .then((d) => {
-                cache = d.services;
-                setServices(d.services);
-            })
-            .catch(() => {});
-    }, []);
-    return services;
+    return useSite().services;
 }
 
 export default function ServicesPage() {
-    const { t, p } = useLang();
+    const { t, p, lang } = useLang();
     const services = useServices();
 
     return (
@@ -35,8 +22,8 @@ export default function ServicesPage() {
                     {services.map((s) => (
                         <article key={s.code} className="service-row">
                             <div>
-                                <h2>{t.services.names[s.code]}</h2>
-                                <p>{t.services.desc[s.code]}</p>
+                                <h2>{serviceName(s, lang)}</h2>
+                                {serviceDesc(s, lang) && <p>{serviceDesc(s, lang)}</p>}
                             </div>
                             <div className="service-side">
                                 <p className="service-price">

@@ -145,3 +145,34 @@ CREATE TABLE IF NOT EXISTS activities (
     KEY idx_activities_customer (customer_id, created_at),
     CONSTRAINT fk_activities_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Setări editabile din panou (datele firmei, program, prețuri, texte), ca JSON
+CREATE TABLE IF NOT EXISTS settings (
+    name VARCHAR(40) PRIMARY KEY,
+    value MEDIUMTEXT NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Serviciile care se pot programa (editabile din panou)
+CREATE TABLE IF NOT EXISTS services (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(30) NOT NULL,
+    name_ro VARCHAR(120) NOT NULL,
+    name_ru VARCHAR(120) NOT NULL,
+    desc_ro TEXT NULL,
+    desc_ru TEXT NULL,
+    from_mdl INT UNSIGNED NOT NULL DEFAULT 0,
+    per_unit TINYINT(1) NOT NULL DEFAULT 0,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    sort SMALLINT NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_services_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Pozele încărcate din panou. Stau în baza de date ca să nu se piardă la redeploy pe Hostinger.
+CREATE TABLE IF NOT EXISTS images (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    mime VARCHAR(40) NOT NULL,
+    bytes MEDIUMBLOB NOT NULL,
+    size INT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

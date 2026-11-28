@@ -3,16 +3,18 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useLang, useGo, fmtLei } from '../i18n';
 import { useCart } from '../context/CartContext';
+import { useSite } from '../context/SiteContext';
 import SlotPicker from '../components/SlotPicker';
 import CustomerFields, { emptyCustomer, validateCustomer, serverFieldErrors, customerPayload } from '../components/CustomerFields';
 
-// Aceeași regulă ca pe server (services.js → installationPrice)
-const installFor = (btu) => (btu >= 18000 ? 2500 : 1800);
 
 export default function CartPage() {
     const { t, p, lang } = useLang();
     const go = useGo();
     const cart = useCart();
+    const { pricing } = useSite();
+    // Aceeași regulă ca pe server (services.js → installationPrice), cu prețurile din Setări
+    const installFor = (btu) => (btu >= pricing.largeFromBtu ? pricing.installLarge : pricing.installSmall);
     const [withInstall, setWithInstall] = useState(true);
     const [schedule, setSchedule] = useState(false);
     const [when, setWhen] = useState({ day: null, slot: null });

@@ -1,8 +1,8 @@
 // Programarea unei lucrări în 3 pași: serviciu → data și ora → datele clientului.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import { useLang, useGo, fmtLei, fmtDay } from '../i18n';
+import { useLang, useGo, fmtLei, fmtDay, serviceName } from '../i18n';
 import { useServices } from './ServicesPage';
 import SlotPicker from '../components/SlotPicker';
 import CustomerFields, { emptyCustomer, validateCustomer, serverFieldErrors, customerPayload } from '../components/CustomerFields';
@@ -21,7 +21,11 @@ export default function BookingPage() {
     const [sending, setSending] = useState(false);
     const [slotKey, setSlotKey] = useState(0);
 
-    const svc = services.find((s) => s.code === service);
+    // Serviciul din link (?serviciu=…) sau primul din listă, dacă cel cerut nu mai există
+    const svc = services.find((s) => s.code === service) || services[0];
+    useEffect(() => {
+        if (services.length && !services.some((s) => s.code === service)) setService(services[0].code);
+    }, [services, service]);
     const estimate = svc ? (svc.perUnit ? svc.fromMdl * units : svc.fromMdl) : null;
 
     async function submit(e) {
@@ -40,8 +44,8 @@ export default function BookingPage() {
                 customer: customerPayload(customer),
                 address: customer.address.trim(),
                 notes: customer.notes.trim() || undefined,
-                service,
-                units,
+                service: svc?.code,
+                units: svc?.perUnit ? units : 1,
                 day: when.day,
                 slot: when.slot,
                 lang,
@@ -78,7 +82,7 @@ export default function BookingPage() {
                             {services.map((s) => (
                                 <label key={s.code} className={`service-choice ${service === s.code ? 'is-selected' : ''}`}>
                                     <input type="radio" name="service" value={s.code} checked={service === s.code} onChange={() => setService(s.code)} />
-                                    <span className="sc-name">{t.services.names[s.code]}</span>
+                                    <span className="sc-name">{serviceName(s, lang)}</span>
                                     <span className="sc-price">{s.fromMdl ? `${t.common.from} ${fmtLei(s.fromMdl)}` : t.common.free}</span>
                                 </label>
                             ))}
@@ -129,7 +133,7 @@ export default function BookingPage() {
                         <div>
                             <dt>{t.booking.steps[0]}</dt>
                             <dd>
-                                {t.services.names[service]}
+                                {svc ? serviceName(svc, lang) : '—'}
                                 {svc?.perUnit && units > 1 ? ` × ${units}` : ''}
                             </dd>
                         </div>

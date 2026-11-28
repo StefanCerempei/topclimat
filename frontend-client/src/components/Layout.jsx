@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useLang, COMPANY } from '../i18n';
+import { useLang, useCompany } from '../i18n';
 import { useCart } from '../context/CartContext';
 import Logo from './Logo';
 
 export default function Layout() {
     const { t, p, lang, other } = useLang();
+    const COMPANY = useCompany();
     const { count } = useCart();
     const { pathname } = useLocation();
     const [open, setOpen] = useState(false);

@@ -1,8 +1,9 @@
 import { Link, useLocation } from 'react-router-dom';
-import { useLang, fmtDay, fmtLei, COMPANY } from '../i18n';
+import { useLang, fmtDay, fmtLei, useCompany } from '../i18n';
 
 export default function ThanksPage() {
     const { t, p, lang } = useLang();
+    const COMPANY = useCompany();
     const { state } = useLocation();
 
     return (

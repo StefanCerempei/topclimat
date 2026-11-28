@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import { useLoad, Loading, lei, dayLabel, dateTimeLabel, SERVICE_NAMES, BOOKING_STATUS, ACTIVITY_KIND, Status, PhoneLink } from './shared';
+import { useAdminServices } from './AdminApp';
+import { useLoad, Loading, lei, dayLabel, dateTimeLabel, BOOKING_STATUS, ACTIVITY_KIND, Status, PhoneLink } from './shared';
 
 export default function DashboardPage() {
     const state = useLoad(() => api.admin.stats(), []);
+    const { name: svcName } = useAdminServices();
     if (!state.data) return <Loading state={state} />;
     const { orders, bookings, customers, upcoming, recent, today } = state.data;
 
@@ -49,7 +51,7 @@ export default function DashboardPage() {
                                         <span>{b.slot}</span>
                                     </div>
                                     <div className="a-grow">
-                                        <b>{SERVICE_NAMES[b.service] || b.service}</b>
+                                        <b>{svcName(b.service)}</b>
                                         {b.units > 1 ? ` × ${b.units}` : ''} · {b.full_name}
                                         <div className="a-muted a-small">
                                             {b.address} · <PhoneLink phone={b.phone} />

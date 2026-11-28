@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useLang, useGo, fmtLei, fmtBtu } from '../i18n';
 import { useCart } from '../context/CartContext';
+import { useSite } from '../context/SiteContext';
 import AcUnit from '../components/AcUnit';
 import ProductCard from '../components/ProductCard';
 
@@ -11,6 +12,7 @@ export default function ProductPage() {
     const { t, p, lang } = useLang();
     const go = useGo();
     const cart = useCart();
+    const { pricing } = useSite();
     const [data, setData] = useState(null);
     const [missing, setMissing] = useState(false);
 
@@ -88,7 +90,7 @@ export default function ProductPage() {
                         </div>
                         <ul className="detail-perks">
                             <li>{t.product.payOnDelivery}</li>
-                            <li>{t.product.delivery}</li>
+                            {pricing.freeDelivery && <li>{t.product.delivery}</li>}
                         </ul>
 
                         <h2 className="detail-h2">{t.product.specs}</h2>
