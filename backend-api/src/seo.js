@@ -78,7 +78,7 @@ export async function renderHtml(template, { base, pathname, kind }) {
     let title = `${SITE}`;
     let description = PAGES['/'][lang][1];
     let jsonld = [ORG_JSONLD(base, company)];
-    let image = null;
+    let image = `${base}/logo-topclimat.jpg`;
     let status = kind === 'missing' ? 404 : 200;
 
     if (PAGES[path]) [title, description] = PAGES[path][lang];
@@ -103,14 +103,14 @@ export async function renderHtml(template, { base, pathname, kind }) {
                 lang === 'ru'
                     ? `${name}: ${p.btu} BTU, до ${p.area_m2} м², класс ${p.energy_class}${p.inverter ? ', инвертор' : ''}. Цена ${p.price_mdl} лей, монтаж в Кишинёве.`
                     : `${name}: ${p.btu} BTU, până la ${p.area_m2} m², clasa ${p.energy_class}${p.inverter ? ', inverter' : ''}. Preț ${p.price_mdl} lei, montaj în Chișinău.`;
-            image = p.image_url ? (p.image_url.startsWith('/') ? base + p.image_url : p.image_url) : null;
+            if (p.image_url) image = p.image_url.startsWith('/') ? base + p.image_url : p.image_url;
             jsonld.push({
                 '@context': 'https://schema.org',
                 '@type': 'Product',
                 name,
                 brand: { '@type': 'Brand', name: p.brand },
                 sku: p.model,
-                ...(image ? { image } : {}),
+                ...(p.image_url ? { image } : {}),
                 description,
                 offers: {
                     '@type': 'Offer',

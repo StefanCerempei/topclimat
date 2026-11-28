@@ -22,7 +22,7 @@
     padding: 0 8px 22px;
 }
 .a-brand .logo-text {
-    font-size: 15px;
+    font-size: 18px;
 }
 .a-nav {
     display: flex;
@@ -334,9 +334,10 @@
     background: var(--sun-soft);
 }
 .a-tile-value {
-    font-family: var(--font-display);
-    font-size: 24px;
-    font-weight: 600;
+    font-family: var(--font-body);
+    font-size: 28px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
 }
 .a-tile-label {

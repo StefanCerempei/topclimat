@@ -1,15 +1,30 @@
+// Logo-ul Top Climat MD (aparat split cu unde de aer + „topclimat.md”), redesenat vectorial după originalul firmei.
+export function LogoMark({ size = 40, className = '' }) {
+    return (
+        <svg className={`logo-mark ${className}`} viewBox="0 0 100 66" width={size} height={size * 0.66} aria-hidden="true">
+            <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+                {/* corpul aparatului */}
+                <rect x="4" y="3" width="92" height="36" rx="8" strokeWidth="5" />
+                {/* afișajul */}
+                <path d="M71 11.5h12" strokeWidth="5" />
+                {/* liniile grilei */}
+                <path d="M6 27h28M40 27h13M60 27h34" strokeWidth="4.4" />
+                <path d="M6 32.5h31M44 32.5h50" strokeWidth="4.4" />
+                {/* undele de aer */}
+                <path d="M19 45.5c-3.2 2.4-3.2 4.3 0 6.6s3.2 4.4 0 7.4M35 45.5c-3.2 2.4-3.2 4.3 0 6.6s3.2 4.4 0 7.4M51 45.5c-3.2 2.4-3.2 4.3 0 6.6s3.2 4.4 0 7.4M67 45.5c-3.2 2.4-3.2 4.3 0 6.6s3.2 4.4 0 7.4M83 45.5c-3.2 2.4-3.2 4.3 0 6.6s3.2 4.4 0 7.4" strokeWidth="4.4" />
+            </g>
+            {/* cele două puncte */}
+            <circle cx="12" cy="21" r="2.7" fill="currentColor" />
+            <circle cx="18.5" cy="21" r="2.7" fill="currentColor" />
+        </svg>
+    );
+}
+
 export default function Logo({ light = false }) {
     return (
         <span className={`logo ${light ? 'logo-light' : ''}`}>
-            <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
-                <rect width="40" height="40" rx="10" className="logo-tile" />
-                <rect x="7" y="11" width="26" height="11" rx="4" className="logo-unit" />
-                <rect x="10" y="18.5" width="20" height="1.6" rx=".8" className="logo-slot" />
-                <path d="M11 28c2.5 2 5-2 7.5 0s5-2 7.5 0 3 .6 3 .6" className="logo-air" />
-            </svg>
-            <span className="logo-text">
-                Top Climat<span className="logo-md">MD</span>
-            </span>
+            <LogoMark size={52} />
+            <span className="logo-text">topclimat.md</span>
         </span>
     );
 }

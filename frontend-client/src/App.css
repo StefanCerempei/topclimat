@@ -237,42 +237,22 @@ textarea {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-}
-.logo-tile {
-    fill: var(--ink);
-}
-.logo-unit {
-    fill: var(--frost);
-}
-.logo-slot {
-    fill: var(--air);
-}
-.logo-air {
-    fill: none;
-    stroke: var(--chill);
-    stroke-width: 2.2;
-    stroke-linecap: round;
-}
-.logo-text {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: 17px;
-    letter-spacing: -0.02em;
     color: var(--ink);
 }
-.logo-md {
-    margin-left: 4px;
-    font-weight: 400;
-    color: var(--air);
+.logo-mark {
+    display: block;
+    flex: none;
 }
-.logo-light .logo-tile {
-    fill: var(--air);
+.logo-text {
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 21px;
+    letter-spacing: -0.015em;
+    color: var(--ink);
 }
+.logo-light,
 .logo-light .logo-text {
     color: #fff;
-}
-.logo-light .logo-md {
-    color: var(--chill);
 }
 
 .main-nav {
@@ -1766,7 +1746,11 @@ textarea {
         width: 100%;
     }
     .logo-text {
-        font-size: 15px;
+        font-size: 18px;
+    }
+    .logo-mark {
+        width: 42px;
+        height: auto;
     }
     .lang-switch {
         padding: 5px 8px;
