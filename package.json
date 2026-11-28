@@ -8,6 +8,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "postinstall": "node scripts/ensure-frontend.cjs",
     "build": "npm --prefix frontend-client install --include=dev && npm --prefix frontend-client run build",
     "start": "node backend-api/index.cjs",
     "dev:api": "node --watch --env-file=backend-api/.env backend-api/server.js",
